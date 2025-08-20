@@ -284,3 +284,53 @@ body {
 .fade-in {
     animation: fadeIn 0.3s ease;
 }
+
+/* Edit Task Input Styles */
+.edit-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 2px solid var(--primary-color);
+    border-radius: 6px;
+    font-size: 1rem;
+    font-family: inherit;
+    background: var(--white);
+    color: var(--gray-700);
+    outline: none;
+    transition: all 0.3s ease;
+}
+
+.edit-input:focus {
+    border-color: var(--primary-hover);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    background: var(--gray-50);
+}
+
+.edit-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: var(--gray-100);
+}
+
+/* Task Actions Button States */
+.task-actions button {
+    transition: all 0.2s ease;
+    border-radius: 4px;
+    padding: 4px 8px;
+    min-width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.task-actions button:hover {
+    transform: scale(1.05);
+}
+
+.task-actions .btn-edit:hover {
+    background: rgba(99, 102, 241, 0.1);
+}
+
+.task-actions .btn-delete:hover {
+    background: rgba(239, 68, 68, 0.1);
+}
