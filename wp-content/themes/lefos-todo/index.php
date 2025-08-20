@@ -1,7 +1,7 @@
 <?php
 /**
  * Main Template File
- * Αυτό είναι το βασικό template που θα εμφανίζει το Todo App μας
+ * Αυτό είναι το βασικό template μου
  */
 
 get_header(); ?>

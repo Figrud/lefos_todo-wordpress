@@ -1,7 +1,7 @@
 /**
  * LEFOS TODO - MAIN JAVASCRIPT
  * 
- * Εδώ θα γράψουμε όλη τη λογική για το Todo App μας
+ * ΤΟ jS ΤΗΕΜΕ μου
  */
 
 // Περιμένουμε να φορτώσει πλήρως η σελίδα
@@ -65,16 +65,64 @@ function handleAddTask(e) {
         return;
     }
     
-    // Για τώρα θα προσθέτουμε το task απευθείας στη λίστα
-    // Στα επόμενα βήματα θα το στείλουμε στη βάση δεδομένων
-    addTaskToList(taskData);
+    // Στέλνουμε το task στη βάση δεδομένων μέσω AJAX
+    saveTaskToDatabase(taskData, titleInput, categorySelect);
+}
+
+/**
+ * Αποθήκευση task στη βάση δεδομένων
+ */
+function saveTaskToDatabase(taskData, titleInput, categorySelect) {
+    // Δείχνουμε loading
+    const submitBtn = document.querySelector('#add-task-form button[type="submit"]');
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = 'Adding...';
+    submitBtn.disabled = true;
     
-    // Καθαρίζουμε τη φόρμα
-    titleInput.value = '';
-    categorySelect.value = 'general';
-    
-    // Ενημερώνουμε τα στατιστικά
-    updateStats();
+    // AJAX request στο WordPress
+    jQuery.ajax({
+        url: lefos_ajax.ajax_url,
+        type: 'POST',
+        data: {
+            action: 'lefos_add_task',
+            title: taskData.title,
+            category: taskData.category,
+            nonce: lefos_ajax.nonce
+        },
+        success: function(response) {
+            if (response.success) {
+                // Προσθέτουμε το task στη λίστα
+                const newTaskData = {
+                    id: response.data.id,
+                    title: response.data.title,
+                    category: response.data.category,
+                    status: response.data.status
+                };
+                
+                addTaskToList(newTaskData);
+                
+                // Καθαρίζουμε τη φόρμα
+                titleInput.value = '';
+                categorySelect.value = 'general';
+                
+                // Ενημερώνουμε τα στατιστικά
+                updateStats();
+                
+                // Επιτυχία message
+                showNotification('Task added successfully!', 'success');
+            } else {
+                showNotification('Error: ' + response.data, 'error');
+            }
+        },
+        error: function() {
+            showNotification('Connection error!', 'error');
+        },
+        complete: function() {
+            // Επαναφέρουμε το button
+            submitBtn.textContent = originalText;
+            submitBtn.disabled = false;
+        }
+    });
 }
 
 /**
@@ -134,7 +182,7 @@ function createTaskElement(task) {
     const checkedAttribute = task.status === 'completed' ? 'checked' : '';
     
     return `
-        <div class="task-item ${statusClass}" data-status="${task.status}" data-category="${task.category}">
+        <div class="task-item ${statusClass}" data-id="${task.id}" data-status="${task.status}" data-category="${task.category}">
             <div class="task-content">
                 <label class="task-checkbox">
                     <input type="checkbox" ${checkedAttribute} onchange="toggleTaskStatus(this)">
@@ -154,21 +202,44 @@ function createTaskElement(task) {
 }
 
 /**
- * Φόρτωση αρχικών tasks (dummy data για τώρα)
+ * Φόρτωση αρχικών tasks από τη βάση δεδομένων
  */
 function loadInitialTasks() {
-    const dummyTasks = [
-        { title: 'Welcome to Lefos Todo!', category: 'general', status: 'pending' },
-        { title: 'Complete project documentation', category: 'work', status: 'completed' },
-        { title: 'Buy groceries', category: 'shopping', status: 'pending' },
-        { title: 'Call mom', category: 'personal', status: 'pending' }
-    ];
-    
     const tasksContainer = document.getElementById('tasks-container');
-    tasksContainer.innerHTML = ''; // Καθαρίζουμε το loading
+    tasksContainer.innerHTML = '<div class="loading">Loading tasks...</div>';
     
-    dummyTasks.forEach(task => {
-        addTaskToList(task);
+    // AJAX request για φόρτωση tasks από τη βάση
+    jQuery.ajax({
+        url: lefos_ajax.ajax_url,
+        type: 'POST',
+        data: {
+            action: 'lefos_load_tasks',
+            nonce: lefos_ajax.nonce
+        },
+        success: function(response) {
+            tasksContainer.innerHTML = ''; // Καθαρίζουμε το loading
+            
+            if (response.success && response.data.length > 0) {
+                response.data.forEach(task => {
+                    addTaskToList(task);
+                });
+            } else {
+                tasksContainer.innerHTML = `
+                    <div class="empty-state">
+                        <p>📝 No tasks yet! Add your first task above.</p>
+                    </div>
+                `;
+            }
+            
+            updateStats();
+        },
+        error: function() {
+            tasksContainer.innerHTML = `
+                <div class="error-state">
+                    <p>❌ Error loading tasks. Please refresh the page.</p>
+                </div>
+            `;
+        }
     });
 }
 
@@ -177,19 +248,47 @@ function loadInitialTasks() {
  */
 function toggleTaskStatus(checkbox) {
     const taskItem = checkbox.closest('.task-item');
+    const taskId = taskItem.dataset.id;
     const isCompleted = checkbox.checked;
+    const newStatus = isCompleted ? 'completed' : 'pending';
     
-    if (isCompleted) {
-        taskItem.classList.add('completed');
-        taskItem.classList.remove('pending');
-        taskItem.dataset.status = 'completed';
-    } else {
-        taskItem.classList.add('pending');
-        taskItem.classList.remove('completed');
-        taskItem.dataset.status = 'pending';
-    }
-    
-    updateStats();
+    // Ενημερώνουμε τη βάση δεδομένων
+    jQuery.ajax({
+        url: lefos_ajax.ajax_url,
+        type: 'POST',
+        data: {
+            action: 'lefos_update_status',
+            todo_id: taskId,
+            status: newStatus,
+            nonce: lefos_ajax.nonce
+        },
+        success: function(response) {
+            if (response.success) {
+                // Ενημερώνουμε το UI
+                if (isCompleted) {
+                    taskItem.classList.add('completed');
+                    taskItem.classList.remove('pending');
+                    taskItem.dataset.status = 'completed';
+                } else {
+                    taskItem.classList.add('pending');
+                    taskItem.classList.remove('completed');
+                    taskItem.dataset.status = 'pending';
+                }
+                
+                updateStats();
+                showNotification('Task updated!', 'success');
+            } else {
+                // Αν υπήρξε σφάλμα, επαναφέρουμε το checkbox
+                checkbox.checked = !isCompleted;
+                showNotification('Error updating task!', 'error');
+            }
+        },
+        error: function() {
+            // Αν υπήρξε σφάλμα, επαναφέρουμε το checkbox
+            checkbox.checked = !isCompleted;
+            showNotification('Connection error!', 'error');
+        }
+    });
 }
 
 /**
@@ -258,7 +357,91 @@ function editTask(button) {
 function deleteTask(button) {
     if (confirm('Are you sure you want to delete this task?')) {
         const taskItem = button.closest('.task-item');
-        taskItem.remove();
-        updateStats();
+        const taskId = taskItem.dataset.id;
+        
+        // Ενημερώνουμε τη βάση δεδομένων
+        jQuery.ajax({
+            url: lefos_ajax.ajax_url,
+            type: 'POST',
+            data: {
+                action: 'lefos_delete_task',
+                todo_id: taskId,
+                nonce: lefos_ajax.nonce
+            },
+            success: function(response) {
+                if (response.success) {
+                    taskItem.remove();
+                    updateStats();
+                    showNotification('Task deleted!', 'success');
+                } else {
+                    showNotification('Error deleting task!', 'error');
+                }
+            },
+            error: function() {
+                showNotification('Connection error!', 'error');
+            }
+        });
     }
+}
+
+/**
+ * Δείχνει notifications στον χρήστη
+ */
+function showNotification(message, type = 'info') {
+    // Δημιουργούμε το notification element
+    const notification = document.createElement('div');
+    notification.className = `notification notification-${type}`;
+    notification.innerHTML = `
+        <span>${message}</span>
+        <button onclick="this.parentElement.remove()">×</button>
+    `;
+    
+    // Προσθέτουμε CSS styles αν δεν υπάρχουν
+    if (!document.getElementById('notification-styles')) {
+        const styles = document.createElement('style');
+        styles.id = 'notification-styles';
+        styles.textContent = `
+            .notification {
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 12px 20px;
+                border-radius: 8px;
+                color: white;
+                font-weight: 500;
+                z-index: 1000;
+                animation: slideIn 0.3s ease;
+                min-width: 250px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .notification button {
+                background: none;
+                border: none;
+                color: white;
+                font-size: 18px;
+                cursor: pointer;
+                margin-left: 10px;
+            }
+            .notification-success { background: #4CAF50; }
+            .notification-error { background: #f44336; }
+            .notification-info { background: #2196F3; }
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+        `;
+        document.head.appendChild(styles);
+    }
+    
+    // Προσθέτουμε το notification στη σελίδα
+    document.body.appendChild(notification);
+    
+    // Αυτόματη αφαίρεση μετά από 5 δευτερόλεπτα
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    }, 5000);
 }
