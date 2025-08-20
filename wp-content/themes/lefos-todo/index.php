@@ -29,6 +29,11 @@ get_header(); ?>
                     <option value="work">💼 Work</option>
                     <option value="personal">👤 Personal</option>
                     <option value="shopping">🛒 Shopping</option>
+                    <option value="health">🏥 Health</option>
+                </select>
+                <button type="button" id="manage-categories-btn" class="btn btn-secondary" title="Manage Categories">
+                    ⚙️
+                </button>
                 </select>
                 <select id="task-priority" name="task_priority" class="task-select">
                     <option value="medium">🟡 Medium</option>
@@ -130,6 +135,47 @@ get_header(); ?>
             <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
         </div>
     </footer>
+
+    <!-- Category Management Modal -->
+    <div id="category-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🏷️ Manage Categories</h3>
+                <button type="button" class="modal-close" id="close-category-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Add New Category -->
+                <div class="add-category-form">
+                    <h4>Add New Category</h4>
+                    <div class="form-row">
+                        <input type="text" id="new-category-name" placeholder="Category name" class="modal-input">
+                        <select id="new-category-icon" class="modal-select">
+                            <option value="📋">📋 General</option>
+                            <option value="💼">💼 Work</option>
+                            <option value="👤">👤 Personal</option>
+                            <option value="🛒">🛒 Shopping</option>
+                            <option value="🏥">🏥 Health</option>
+                            <option value="🎯">🎯 Goals</option>
+                            <option value="📚">📚 Learning</option>
+                            <option value="💡">💡 Ideas</option>
+                            <option value="🔧">🔧 Maintenance</option>
+                            <option value="🎨">🎨 Creative</option>
+                        </select>
+                        <input type="color" id="new-category-color" value="#4CAF50" class="color-picker">
+                        <button type="button" id="add-category-btn" class="btn btn-primary">Add</button>
+                    </div>
+                </div>
+                
+                <!-- Existing Categories List -->
+                <div class="categories-list">
+                    <h4>Existing Categories</h4>
+                    <div id="categories-container">
+                        <!-- Categories will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <?php get_footer(); ?>

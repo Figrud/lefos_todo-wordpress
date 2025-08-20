@@ -20,11 +20,26 @@ function initTodoApp() {
     // Αρχικοποίηση event listeners
     setupEventListeners();
     
+    // Initialize categories
+    initializeCategories();
+    
     // Φόρτωση tasks (για τώρα θα δείξουμε dummy data)
     loadInitialTasks();
     
     // Ενημέρωση στατιστικών
     updateStats();
+}
+
+/**
+ * Initialize categories on page load
+ */
+function initializeCategories() {
+    // Make sure default categories exist
+    const categories = getStoredCategories();
+    localStorage.setItem('lefos_categories', JSON.stringify(categories));
+    
+    // Update category dropdowns
+    updateCategorySelects();
 }
 
 /**
@@ -46,6 +61,268 @@ function setupEventListeners() {
     
     // Search & Filter Event Listeners
     setupSearchAndFilters();
+    
+    // Category Management Event Listeners
+    setupCategoryManagement();
+}
+
+/**
+ * Setup Category Management functionality
+ */
+function setupCategoryManagement() {
+    const manageCategoriesBtn = document.getElementById('manage-categories-btn');
+    const categoryModal = document.getElementById('category-modal');
+    const closeCategoryModal = document.getElementById('close-category-modal');
+    const addCategoryBtn = document.getElementById('add-category-btn');
+    
+    // Open Category Management Modal
+    if (manageCategoriesBtn) {
+        manageCategoriesBtn.addEventListener('click', function() {
+            openCategoryModal();
+        });
+    }
+    
+    // Close Modal Events
+    if (closeCategoryModal) {
+        closeCategoryModal.addEventListener('click', function() {
+            closeCategoryModal();
+        });
+    }
+    
+    // Close modal when clicking outside
+    if (categoryModal) {
+        categoryModal.addEventListener('click', function(e) {
+            if (e.target === categoryModal) {
+                closeCategoryModal();
+            }
+        });
+    }
+    
+    // Add New Category
+    if (addCategoryBtn) {
+        addCategoryBtn.addEventListener('click', handleAddCategory);
+    }
+    
+    // Enter key in category name input
+    const categoryNameInput = document.getElementById('new-category-name');
+    if (categoryNameInput) {
+        categoryNameInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                handleAddCategory();
+            }
+        });
+    }
+}
+
+/**
+ * Open Category Management Modal
+ */
+function openCategoryModal() {
+    const modal = document.getElementById('category-modal');
+    if (modal) {
+        modal.classList.add('show');
+        loadExistingCategories();
+    }
+}
+
+/**
+ * Close Category Management Modal
+ */
+function closeCategoryModal() {
+    const modal = document.getElementById('category-modal');
+    if (modal) {
+        modal.classList.remove('show');
+    }
+}
+
+/**
+ * Handle Add New Category
+ */
+function handleAddCategory() {
+    const nameInput = document.getElementById('new-category-name');
+    const iconSelect = document.getElementById('new-category-icon');
+    const colorInput = document.getElementById('new-category-color');
+    
+    const categoryName = nameInput.value.trim();
+    const categoryIcon = iconSelect.value;
+    const categoryColor = colorInput.value;
+    
+    if (categoryName === '') {
+        showNotification('Please enter a category name!', 'error');
+        return;
+    }
+    
+    // Έλεγχος αν υπάρχει ήδη
+    if (categoryExists(categoryName)) {
+        showNotification('Category already exists!', 'error');
+        return;
+    }
+    
+    const categoryData = {
+        name: categoryName,
+        icon: categoryIcon,
+        color: categoryColor,
+        slug: categoryName.toLowerCase().replace(/\s+/g, '-')
+    };
+    
+    // Αποθήκευση στο localStorage (για τώρα)
+    saveCategory(categoryData);
+    
+    // Clear form
+    nameInput.value = '';
+    iconSelect.value = '📋';
+    colorInput.value = '#4CAF50';
+    
+    // Reload categories
+    loadExistingCategories();
+    updateCategorySelects();
+    
+    showNotification('Category added successfully!', 'success');
+}
+
+/**
+ * Check if category exists
+ */
+function categoryExists(categoryName) {
+    const categories = getStoredCategories();
+    return categories.some(cat => cat.name.toLowerCase() === categoryName.toLowerCase());
+}
+
+/**
+ * Save category to localStorage
+ */
+function saveCategory(categoryData) {
+    let categories = getStoredCategories();
+    categories.push(categoryData);
+    localStorage.setItem('lefos_categories', JSON.stringify(categories));
+}
+
+/**
+ * Get stored categories
+ */
+function getStoredCategories() {
+    const stored = localStorage.getItem('lefos_categories');
+    return stored ? JSON.parse(stored) : getDefaultCategories();
+}
+
+/**
+ * Get default categories
+ */
+function getDefaultCategories() {
+    return [
+        { name: 'General', icon: '📋', color: '#4CAF50', slug: 'general' },
+        { name: 'Work', icon: '💼', color: '#2196F3', slug: 'work' },
+        { name: 'Personal', icon: '👤', color: '#FF9800', slug: 'personal' },
+        { name: 'Shopping', icon: '🛒', color: '#9C27B0', slug: 'shopping' },
+        { name: 'Health', icon: '🏥', color: '#F44336', slug: 'health' }
+    ];
+}
+
+/**
+ * Load existing categories in modal
+ */
+function loadExistingCategories() {
+    const container = document.getElementById('categories-container');
+    if (!container) return;
+    
+    const categories = getStoredCategories();
+    
+    container.innerHTML = '';
+    
+    categories.forEach(category => {
+        const categoryElement = createCategoryElement(category);
+        container.appendChild(categoryElement);
+    });
+}
+
+/**
+ * Create category element
+ */
+function createCategoryElement(category) {
+    const element = document.createElement('div');
+    element.className = 'category-item';
+    element.innerHTML = `
+        <div class="category-info">
+            <div class="category-icon" style="background-color: ${category.color}20; color: ${category.color}">
+                ${category.icon}
+            </div>
+            <div class="category-details">
+                <div class="category-name">${category.name}</div>
+                <div class="category-count">${getTaskCountForCategory(category.slug)} tasks</div>
+            </div>
+        </div>
+        <div class="category-actions">
+            ${!isDefaultCategory(category.slug) ? `
+                <button class="category-delete" onclick="deleteCategory('${category.slug}')">
+                    🗑️ Delete
+                </button>
+            ` : '<span class="text-muted">Default</span>'}
+        </div>
+    `;
+    return element;
+}
+
+/**
+ * Check if category is default (can't be deleted)
+ */
+function isDefaultCategory(slug) {
+    const defaultSlugs = ['general', 'work', 'personal', 'shopping', 'health'];
+    return defaultSlugs.includes(slug);
+}
+
+/**
+ * Get task count for category
+ */
+function getTaskCountForCategory(categorySlug) {
+    const tasks = document.querySelectorAll(`[data-category="${categorySlug}"]`);
+    return tasks.length;
+}
+
+/**
+ * Delete category
+ */
+function deleteCategory(categorySlug) {
+    if (isDefaultCategory(categorySlug)) {
+        showNotification('Cannot delete default categories!', 'error');
+        return;
+    }
+    
+    if (confirm('Are you sure you want to delete this category?')) {
+        let categories = getStoredCategories();
+        categories = categories.filter(cat => cat.slug !== categorySlug);
+        localStorage.setItem('lefos_categories', JSON.stringify(categories));
+        
+        // Reload categories
+        loadExistingCategories();
+        updateCategorySelects();
+        
+        showNotification('Category deleted successfully!', 'success');
+    }
+}
+
+/**
+ * Update category select dropdowns
+ */
+function updateCategorySelects() {
+    const selects = document.querySelectorAll('#task-category, #filter-category');
+    const categories = getStoredCategories();
+    
+    selects.forEach(select => {
+        const currentValue = select.value;
+        select.innerHTML = '';
+        
+        categories.forEach(category => {
+            const option = document.createElement('option');
+            option.value = category.slug;
+            option.textContent = `${category.icon} ${category.name}`;
+            select.appendChild(option);
+        });
+        
+        // Restore selected value if it still exists
+        if (currentValue && categories.find(cat => cat.slug === currentValue)) {
+            select.value = currentValue;
+        }
+    });
 }
 
 /**
