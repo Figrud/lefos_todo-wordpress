@@ -35,6 +35,13 @@ get_header(); ?>
                     <option value="high">🔴 High</option>
                     <option value="low">🟢 Low</option>
                 </select>
+                <input 
+                    type="date" 
+                    id="task-due-date" 
+                    name="task_due_date" 
+                    class="task-input date-input"
+                    title="Due Date (Optional)"
+                >
                 <button type="submit" class="btn btn-primary">Add Task</button>
             </div>
         </form>

@@ -54,11 +54,13 @@ function handleAddTask(e) {
     const titleInput = document.getElementById('task-title');
     const categorySelect = document.getElementById('task-category');
     const prioritySelect = document.getElementById('task-priority');
+    const dueDateInput = document.getElementById('task-due-date');
     
     const taskData = {
         title: titleInput.value.trim(),
         category: categorySelect.value,
         priority: prioritySelect.value,
+        dueDate: dueDateInput.value,
         status: 'pending'
     };
     
@@ -68,13 +70,13 @@ function handleAddTask(e) {
     }
     
     // Στέλνουμε το task στη βάση δεδομένων μέσω AJAX
-    saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect);
+    saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect, dueDateInput);
 }
 
 /**
  * Αποθήκευση task στη βάση δεδομένων
  */
-function saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect) {
+function saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect, dueDateInput) {
     // Δείχνουμε loading
     const submitBtn = document.querySelector('#add-task-form button[type="submit"]');
     const originalText = submitBtn.textContent;
@@ -90,6 +92,7 @@ function saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect
             title: taskData.title,
             category: taskData.category,
             priority: taskData.priority,
+            due_date: taskData.dueDate,
             nonce: lefos_ajax.nonce
         },
         success: function(response) {
@@ -100,6 +103,7 @@ function saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect
                     title: response.data.title,
                     category: response.data.category,
                     priority: response.data.priority,
+                    dueDate: response.data.due_date,
                     status: response.data.status
                 };
                 
@@ -109,6 +113,7 @@ function saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect
                 titleInput.value = '';
                 categorySelect.value = 'general';
                 prioritySelect.value = 'medium';
+                dueDateInput.value = '';
                 
                 // Ενημερώνουμε τα στατιστικά
                 updateStats();
@@ -195,8 +200,51 @@ function createTaskElement(task) {
     // Fallback για priority αν δεν υπάρχει
     const taskPriority = task.priority || 'medium';
     
+    // Due date processing
+    let dueDateHtml = '';
+    let dueDateClass = '';
+    
+    if (task.dueDate && task.dueDate !== '') {
+        const dueDate = new Date(task.dueDate);
+        const today = new Date();
+        const tomorrow = new Date();
+        tomorrow.setDate(today.getDate() + 1);
+        
+        // Normalize dates to ignore time
+        today.setHours(0, 0, 0, 0);
+        tomorrow.setHours(0, 0, 0, 0);
+        dueDate.setHours(0, 0, 0, 0);
+        
+        let dueDateText = '';
+        let dueDateIcon = '📅';
+        
+        if (dueDate.getTime() < today.getTime()) {
+            // Overdue
+            dueDateText = 'Overdue';
+            dueDateIcon = '🚨';
+            dueDateClass = 'overdue';
+        } else if (dueDate.getTime() === today.getTime()) {
+            // Today
+            dueDateText = 'Today';
+            dueDateIcon = '⚡';
+            dueDateClass = 'today';
+        } else if (dueDate.getTime() === tomorrow.getTime()) {
+            // Tomorrow
+            dueDateText = 'Tomorrow';
+            dueDateIcon = '⏰';
+            dueDateClass = 'tomorrow';
+        } else {
+            // Future date
+            dueDateText = dueDate.toLocaleDateString();
+            dueDateIcon = '📅';
+            dueDateClass = 'future';
+        }
+        
+        dueDateHtml = `<span class="task-due-date ${dueDateClass}">${dueDateIcon} ${dueDateText}</span>`;
+    }
+    
     return `
-        <div class="task-item ${statusClass}" data-id="${task.id}" data-status="${task.status}" data-category="${task.category}" data-priority="${taskPriority}">
+        <div class="task-item ${statusClass} ${dueDateClass}" data-id="${task.id}" data-status="${task.status}" data-category="${task.category}" data-priority="${taskPriority}" data-due-date="${task.dueDate || ''}">
             <div class="task-content">
                 <label class="task-checkbox">
                     <input type="checkbox" ${checkedAttribute} onchange="toggleTaskStatus(this)">
@@ -207,6 +255,7 @@ function createTaskElement(task) {
                     <div class="task-meta">
                         <span class="task-category">${categoryIcons[task.category]} ${task.category}</span>
                         <span class="task-priority">${priorityIcons[taskPriority]} ${taskPriority}</span>
+                        ${dueDateHtml}
                     </div>
                 </div>
             </div>
