@@ -232,4 +232,45 @@ function lefos_todo_delete_task() {
 }
 add_action('wp_ajax_lefos_delete_task', 'lefos_todo_delete_task');
 add_action('wp_ajax_nopriv_lefos_delete_task', 'lefos_todo_delete_task');
+
+/**
+ * AJAX Handler για ενημέρωση τίτλου todo
+ */
+function lefos_todo_update_task_title() {
+    // Έλεγχος security nonce
+    if (!wp_verify_nonce($_POST['nonce'], 'lefos_todo_nonce')) {
+        wp_die('Security check failed!');
+    }
+    
+    $todo_id = intval($_POST['todo_id']);
+    $new_title = sanitize_text_field($_POST['new_title']);
+    
+    // Validation
+    if (empty($todo_id)) {
+        wp_send_json_error('Invalid todo ID!');
+        return;
+    }
+    
+    if (empty($new_title)) {
+        wp_send_json_error('Task title cannot be empty!');
+        return;
+    }
+    
+    // Ενημερώνουμε τον τίτλο του post
+    $updated = wp_update_post(array(
+        'ID' => $todo_id,
+        'post_title' => $new_title
+    ));
+    
+    if ($updated && !is_wp_error($updated)) {
+        wp_send_json_success(array(
+            'message' => 'Task title updated successfully!',
+            'new_title' => $new_title
+        ));
+    } else {
+        wp_send_json_error('Failed to update task title!');
+    }
+}
+add_action('wp_ajax_lefos_update_task_title', 'lefos_todo_update_task_title');
+add_action('wp_ajax_nopriv_lefos_update_task_title', 'lefos_todo_update_task_title');
 ?>

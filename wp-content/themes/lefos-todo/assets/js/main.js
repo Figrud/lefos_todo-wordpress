@@ -345,10 +345,132 @@ function updateStats() {
 }
 
 /**
- * Edit task (placeholder για τώρα)
+ * Edit task - Inline editing functionality
+ * Μετατρέπει το task title σε input field για επεξεργασία
  */
 function editTask(button) {
-    alert('Edit functionality coming soon!');
+    const taskItem = button.closest('.task-item');
+    const titleElement = taskItem.querySelector('.task-title');
+    const currentTitle = titleElement.textContent;
+    
+    // Αν είναι ήδη σε edit mode, μην κάνεις τίποτα
+    if (titleElement.querySelector('input')) {
+        return;
+    }
+    
+    // Δημιουργούμε input field
+    const inputField = document.createElement('input');
+    inputField.type = 'text';
+    inputField.value = currentTitle;
+    inputField.className = 'edit-input';
+    
+    // Αντικαθιστούμε το text με το input
+    titleElement.innerHTML = '';
+    titleElement.appendChild(inputField);
+    
+    // Focus στο input και επιλογή όλου του text
+    inputField.focus();
+    inputField.select();
+    
+    // Event listeners για save/cancel
+    inputField.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            saveTaskEdit(taskItem, inputField, currentTitle);
+        } else if (e.key === 'Escape') {
+            cancelTaskEdit(titleElement, currentTitle);
+        }
+    });
+    
+    // Αν κάνει κλικ εκτός input, save αυτόματα
+    inputField.addEventListener('blur', function() {
+        if (inputField.value.trim() !== '') {
+            saveTaskEdit(taskItem, inputField, currentTitle);
+        } else {
+            cancelTaskEdit(titleElement, currentTitle);
+        }
+    });
+    
+    // Αλλάζουμε το edit button σε save button
+    button.innerHTML = '💾';
+    button.title = 'Save';
+    button.onclick = function() {
+        saveTaskEdit(taskItem, inputField, currentTitle);
+    };
+}
+
+/**
+ * Αποθηκεύει τις αλλαγές του task edit
+ */
+function saveTaskEdit(taskItem, inputField, originalTitle) {
+    const newTitle = inputField.value.trim();
+    const taskId = taskItem.dataset.id;
+    
+    // Αν δεν άλλαξε τίποτα, cancel
+    if (newTitle === originalTitle || newTitle === '') {
+        cancelTaskEdit(inputField.parentElement, originalTitle);
+        return;
+    }
+    
+    // Δείχνουμε loading
+    inputField.disabled = true;
+    inputField.style.opacity = '0.5';
+    
+    // AJAX request για update στη βάση δεδομένων
+    jQuery.ajax({
+        url: lefos_ajax.ajax_url,
+        type: 'POST',
+        data: {
+            action: 'lefos_update_task_title',
+            todo_id: taskId,
+            new_title: newTitle,
+            nonce: lefos_ajax.nonce
+        },
+        success: function(response) {
+            if (response.success) {
+                // Επιτυχής ενημέρωση - επαναφέρουμε το UI
+                const titleElement = inputField.parentElement;
+                titleElement.textContent = newTitle;
+                
+                // Επαναφέρουμε το edit button
+                resetEditButton(taskItem);
+                
+                // Notification επιτυχίας
+                showNotification('Task updated successfully!', 'success');
+            } else {
+                // Σφάλμα - επαναφέρουμε το αρχικό title
+                showNotification('Error updating task: ' + response.data, 'error');
+                cancelTaskEdit(inputField.parentElement, originalTitle);
+            }
+        },
+        error: function() {
+            // Connection error - επαναφέρουμε το αρχικό title
+            showNotification('Connection error!', 'error');
+            cancelTaskEdit(inputField.parentElement, originalTitle);
+        }
+    });
+}
+
+/**
+ * Ακυρώνει το task edit και επαναφέρει το αρχικό text
+ */
+function cancelTaskEdit(titleElement, originalTitle) {
+    titleElement.textContent = originalTitle;
+    
+    // Βρίσκουμε το task item και επαναφέρουμε το edit button
+    const taskItem = titleElement.closest('.task-item');
+    resetEditButton(taskItem);
+}
+
+/**
+ * Επαναφέρει το edit button στην αρχική του κατάσταση
+ */
+function resetEditButton(taskItem) {
+    const editButton = taskItem.querySelector('.btn-edit');
+    editButton.innerHTML = '✏️';
+    editButton.title = 'Edit';
+    editButton.onclick = function() {
+        editTask(this);
+    };
 }
 
 /**
