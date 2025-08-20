@@ -53,10 +53,12 @@ function handleAddTask(e) {
     
     const titleInput = document.getElementById('task-title');
     const categorySelect = document.getElementById('task-category');
+    const prioritySelect = document.getElementById('task-priority');
     
     const taskData = {
         title: titleInput.value.trim(),
         category: categorySelect.value,
+        priority: prioritySelect.value,
         status: 'pending'
     };
     
@@ -66,13 +68,13 @@ function handleAddTask(e) {
     }
     
     // Στέλνουμε το task στη βάση δεδομένων μέσω AJAX
-    saveTaskToDatabase(taskData, titleInput, categorySelect);
+    saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect);
 }
 
 /**
  * Αποθήκευση task στη βάση δεδομένων
  */
-function saveTaskToDatabase(taskData, titleInput, categorySelect) {
+function saveTaskToDatabase(taskData, titleInput, categorySelect, prioritySelect) {
     // Δείχνουμε loading
     const submitBtn = document.querySelector('#add-task-form button[type="submit"]');
     const originalText = submitBtn.textContent;
@@ -87,6 +89,7 @@ function saveTaskToDatabase(taskData, titleInput, categorySelect) {
             action: 'lefos_add_task',
             title: taskData.title,
             category: taskData.category,
+            priority: taskData.priority,
             nonce: lefos_ajax.nonce
         },
         success: function(response) {
@@ -96,6 +99,7 @@ function saveTaskToDatabase(taskData, titleInput, categorySelect) {
                     id: response.data.id,
                     title: response.data.title,
                     category: response.data.category,
+                    priority: response.data.priority,
                     status: response.data.status
                 };
                 
@@ -104,6 +108,7 @@ function saveTaskToDatabase(taskData, titleInput, categorySelect) {
                 // Καθαρίζουμε τη φόρμα
                 titleInput.value = '';
                 categorySelect.value = 'general';
+                prioritySelect.value = 'medium';
                 
                 // Ενημερώνουμε τα στατιστικά
                 updateStats();
@@ -178,11 +183,20 @@ function createTaskElement(task) {
         'shopping': '🛒'
     };
     
+    const priorityIcons = {
+        'high': '🔴',
+        'medium': '🟡',
+        'low': '🟢'
+    };
+    
     const statusClass = task.status === 'completed' ? 'completed' : 'pending';
     const checkedAttribute = task.status === 'completed' ? 'checked' : '';
     
+    // Fallback για priority αν δεν υπάρχει
+    const taskPriority = task.priority || 'medium';
+    
     return `
-        <div class="task-item ${statusClass}" data-id="${task.id}" data-status="${task.status}" data-category="${task.category}">
+        <div class="task-item ${statusClass}" data-id="${task.id}" data-status="${task.status}" data-category="${task.category}" data-priority="${taskPriority}">
             <div class="task-content">
                 <label class="task-checkbox">
                     <input type="checkbox" ${checkedAttribute} onchange="toggleTaskStatus(this)">
@@ -190,7 +204,10 @@ function createTaskElement(task) {
                 </label>
                 <div class="task-details">
                     <span class="task-title">${task.title}</span>
-                    <span class="task-category">${categoryIcons[task.category]} ${task.category}</span>
+                    <div class="task-meta">
+                        <span class="task-category">${categoryIcons[task.category]} ${task.category}</span>
+                        <span class="task-priority">${priorityIcons[taskPriority]} ${taskPriority}</span>
+                    </div>
                 </div>
             </div>
             <div class="task-actions">

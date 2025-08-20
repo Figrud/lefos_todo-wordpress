@@ -106,6 +106,7 @@ function lefos_todo_add_task() {
     
     $title = sanitize_text_field($_POST['title']);
     $category = sanitize_text_field($_POST['category']);
+    $priority = sanitize_text_field($_POST['priority']);
     
     if (empty($title)) {
         wp_send_json_error('Task title is required!');
@@ -119,6 +120,7 @@ function lefos_todo_add_task() {
         'post_status' => 'publish',
         'meta_input' => array(
             'todo_category' => $category,
+            'todo_priority' => $priority,
             'todo_status' => 'pending',
             'todo_created' => current_time('mysql')
         )
@@ -131,6 +133,7 @@ function lefos_todo_add_task() {
             'id' => $todo_id,
             'title' => $title,
             'category' => $category,
+            'priority' => $priority,
             'status' => 'pending',
             'message' => 'Todo added successfully!'
         ));
@@ -163,6 +166,7 @@ function lefos_todo_load_tasks() {
             'id' => $todo->ID,
             'title' => $todo->post_title,
             'category' => get_post_meta($todo->ID, 'todo_category', true),
+            'priority' => get_post_meta($todo->ID, 'todo_priority', true),
             'status' => get_post_meta($todo->ID, 'todo_status', true),
             'created' => get_post_meta($todo->ID, 'todo_created', true)
         );

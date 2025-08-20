@@ -30,6 +30,11 @@ get_header(); ?>
                     <option value="personal">👤 Personal</option>
                     <option value="shopping">🛒 Shopping</option>
                 </select>
+                <select id="task-priority" name="task_priority" class="task-select">
+                    <option value="medium">🟡 Medium</option>
+                    <option value="high">🔴 High</option>
+                    <option value="low">🟢 Low</option>
+                </select>
                 <button type="submit" class="btn btn-primary">Add Task</button>
             </div>
         </form>
