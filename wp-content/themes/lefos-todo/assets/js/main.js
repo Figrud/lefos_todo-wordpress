@@ -43,6 +43,65 @@ function setupEventListeners() {
     filterButtons.forEach(btn => {
         btn.addEventListener('click', handleFilterClick);
     });
+    
+    // Search & Filter Event Listeners
+    setupSearchAndFilters();
+}
+
+/**
+ * Setup Search & Filter functionality
+ */
+function setupSearchAndFilters() {
+    const searchInput = document.getElementById('search-tasks');
+    const clearSearchBtn = document.getElementById('clear-search');
+    const filterPriority = document.getElementById('filter-priority');
+    const filterCategory = document.getElementById('filter-category');
+    const filterDueDate = document.getElementById('filter-due-date');
+    const clearFiltersBtn = document.getElementById('clear-all-filters');
+    
+    // Search Input - με debounce για performance
+    if (searchInput) {
+        let searchTimeout;
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                applyFiltersAndSearch();
+            }, 300); // 300ms delay για καλύτερη performance
+        });
+    }
+    
+    // Clear Search Button
+    if (clearSearchBtn) {
+        clearSearchBtn.addEventListener('click', function() {
+            if (searchInput) {
+                searchInput.value = '';
+                applyFiltersAndSearch();
+            }
+        });
+    }
+    
+    // Filter Dropdowns
+    [filterPriority, filterCategory, filterDueDate].forEach(filter => {
+        if (filter) {
+            filter.addEventListener('change', applyFiltersAndSearch);
+        }
+    });
+    
+    // Clear All Filters Button
+    if (clearFiltersBtn) {
+        clearFiltersBtn.addEventListener('click', function() {
+            // Clear search
+            if (searchInput) searchInput.value = '';
+            
+            // Reset all filters
+            if (filterPriority) filterPriority.value = '';
+            if (filterCategory) filterCategory.value = '';
+            if (filterDueDate) filterDueDate.value = '';
+            
+            // Apply cleared filters
+            applyFiltersAndSearch();
+        });
+    }
 }
 
 /**
@@ -569,6 +628,160 @@ function deleteTask(button) {
                 showNotification('Connection error!', 'error');
             }
         });
+    }
+}
+
+/**
+ * Apply combined search and filters
+ */
+function applyFiltersAndSearch() {
+    const searchQuery = document.getElementById('search-tasks')?.value.toLowerCase() || '';
+    const priorityFilter = document.getElementById('filter-priority')?.value || '';
+    const categoryFilter = document.getElementById('filter-category')?.value || '';
+    const dueDateFilter = document.getElementById('filter-due-date')?.value || '';
+    
+    const allTasks = document.querySelectorAll('.task-item');
+    let visibleCount = 0;
+    
+    allTasks.forEach(task => {
+        let showTask = true;
+        
+        // Search Filter
+        if (searchQuery) {
+            const title = task.querySelector('.task-title')?.textContent.toLowerCase() || '';
+            const category = task.dataset.category?.toLowerCase() || '';
+            
+            // Clear previous highlights
+            clearHighlights(task);
+            
+            if (title.includes(searchQuery) || category.includes(searchQuery)) {
+                // Highlight matching text
+                highlightText(task, searchQuery);
+            } else {
+                showTask = false;
+            }
+        } else {
+            // Clear highlights if no search
+            clearHighlights(task);
+        }
+        
+        // Priority Filter
+        if (priorityFilter && task.dataset.priority !== priorityFilter) {
+            showTask = false;
+        }
+        
+        // Category Filter
+        if (categoryFilter && task.dataset.category !== categoryFilter) {
+            showTask = false;
+        }
+        
+        // Due Date Filter
+        if (dueDateFilter) {
+            const taskDueDate = task.dataset.dueDate;
+            const today = new Date().toISOString().split('T')[0];
+            
+            switch(dueDateFilter) {
+                case 'today':
+                    if (taskDueDate !== today) showTask = false;
+                    break;
+                case 'overdue':
+                    if (!taskDueDate || taskDueDate >= today) showTask = false;
+                    break;
+                case 'upcoming':
+                    if (!taskDueDate || taskDueDate <= today) showTask = false;
+                    break;
+                case 'no-date':
+                    if (taskDueDate) showTask = false;
+                    break;
+            }
+        }
+        
+        // Show/Hide task
+        if (showTask) {
+            task.style.display = 'flex';
+            visibleCount++;
+        } else {
+            task.style.display = 'none';
+        }
+    });
+    
+    // Update results counter
+    updateResultsCounter(visibleCount, allTasks.length);
+    
+    // Show empty state if no results
+    showEmptyStateIfNeeded(visibleCount);
+}
+
+/**
+ * Highlight search terms in task
+ */
+function highlightText(taskElement, searchQuery) {
+    const titleElement = taskElement.querySelector('.task-title');
+    if (!titleElement) return;
+    
+    const originalText = titleElement.textContent;
+    const regex = new RegExp(`(${searchQuery})`, 'gi');
+    const highlightedText = originalText.replace(regex, '<span class="highlight">$1</span>');
+    
+    titleElement.innerHTML = highlightedText;
+}
+
+/**
+ * Clear search highlights
+ */
+function clearHighlights(taskElement) {
+    const titleElement = taskElement.querySelector('.task-title');
+    if (!titleElement) return;
+    
+    // Remove highlight spans and keep text content
+    const highlightedSpans = titleElement.querySelectorAll('.highlight');
+    highlightedSpans.forEach(span => {
+        span.outerHTML = span.textContent;
+    });
+}
+
+/**
+ * Update results counter
+ */
+function updateResultsCounter(visibleCount, totalCount) {
+    const counterElement = document.getElementById('results-count');
+    if (!counterElement) return;
+    
+    if (visibleCount === totalCount) {
+        counterElement.textContent = `Showing all ${totalCount} tasks`;
+    } else {
+        counterElement.textContent = `Showing ${visibleCount} of ${totalCount} tasks`;
+    }
+}
+
+/**
+ * Show empty state when no results
+ */
+function showEmptyStateIfNeeded(visibleCount) {
+    let emptyState = document.getElementById('search-empty-state');
+    
+    if (visibleCount === 0) {
+        if (!emptyState) {
+            emptyState = document.createElement('div');
+            emptyState.id = 'search-empty-state';
+            emptyState.className = 'empty-state';
+            emptyState.innerHTML = `
+                <p>🔍 No tasks found matching your criteria</p>
+                <button onclick="document.getElementById('clear-all-filters').click()" class="btn btn-primary">
+                    Clear Filters
+                </button>
+            `;
+            
+            const tasksContainer = document.getElementById('tasks-list');
+            if (tasksContainer) {
+                tasksContainer.appendChild(emptyState);
+            }
+        }
+        emptyState.style.display = 'block';
+    } else {
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
     }
 }
 
