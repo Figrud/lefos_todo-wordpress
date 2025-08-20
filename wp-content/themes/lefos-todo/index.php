@@ -50,6 +50,28 @@ get_header(); ?>
                 <button type="submit" class="btn btn-primary">Add Task</button>
             </div>
         </form>
+
+        <!-- Task Templates -->
+        <div class="task-templates">
+            <h4>📋 Quick Templates:</h4>
+            <div class="templates-container">
+                <button class="template-btn" data-template='{"title":"Check emails","category":"work","priority":"medium"}'>
+                    📧 Check Emails
+                </button>
+                <button class="template-btn" data-template='{"title":"Weekly grocery shopping","category":"shopping","priority":"low"}'>
+                    🛒 Grocery Shopping
+                </button>
+                <button class="template-btn" data-template='{"title":"Morning workout","category":"personal","priority":"high"}'>
+                    🏃‍♂️ Workout
+                </button>
+                <button class="template-btn" data-template='{"title":"Review daily goals","category":"personal","priority":"medium"}'>
+                    🎯 Daily Review
+                </button>
+                <button class="template-btn" data-template='{"title":"Team meeting preparation","category":"work","priority":"high"}'>
+                    👥 Meeting Prep
+                </button>
+            </div>
+        </div>
     </section>
 
     <!-- Search & Filters Section -->
@@ -97,6 +119,35 @@ get_header(); ?>
         <!-- Results Counter -->
         <div class="results-counter">
             <span id="results-count">Loading...</span>
+        </div>
+    </section>
+
+    <!-- Bulk Actions Toolbar -->
+    <section id="bulk-actions-toolbar" class="bulk-actions-toolbar" style="display: none;">
+        <div class="bulk-actions-left">
+            <label class="bulk-select-all">
+                <input type="checkbox" id="select-all-tasks">
+                <span class="checkmark"></span>
+                Select All
+            </label>
+            <span class="selected-count" id="selected-count">0 selected</span>
+        </div>
+        <div class="bulk-actions-right">
+            <button id="bulk-complete" class="bulk-btn bulk-btn-success">
+                ✅ Complete Selected
+            </button>
+            <button id="bulk-delete" class="bulk-btn bulk-btn-danger">
+                🗑️ Delete Selected
+            </button>
+            <select id="bulk-priority" class="bulk-select">
+                <option value="">Change Priority</option>
+                <option value="high">🔴 High</option>
+                <option value="medium">🟡 Medium</option>
+                <option value="low">🟢 Low</option>
+            </select>
+            <button id="bulk-cancel" class="bulk-btn bulk-btn-secondary">
+                ❌ Cancel
+            </button>
         </div>
     </section>
 

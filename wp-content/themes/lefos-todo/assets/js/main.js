@@ -64,6 +64,15 @@ function setupEventListeners() {
     
     // Category Management Event Listeners
     setupCategoryManagement();
+    
+    // Bulk Actions Event Listeners
+    setupBulkActions();
+    
+    // Task Templates Event Listeners
+    setupTaskTemplates();
+    
+    // Keyboard Shortcuts Event Listeners
+    setupKeyboardShortcuts();
 }
 
 /**
@@ -1121,5 +1130,425 @@ function showNotification(message, type = 'info') {
         if (notification.parentElement) {
             notification.remove();
         }
+    }, 5000);
+}
+
+/**
+ * ===== BULK ACTIONS SYSTEM =====
+ */
+let bulkMode = false;
+let selectedTasks = new Set();
+
+function setupBulkActions() {
+    const selectAllCheckbox = document.getElementById('select-all-tasks');
+    const bulkCompleteBtn = document.getElementById('bulk-complete');
+    const bulkDeleteBtn = document.getElementById('bulk-delete');
+    const bulkPrioritySelect = document.getElementById('bulk-priority');
+    const bulkCancelBtn = document.getElementById('bulk-cancel');
+    
+    // Select All functionality
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', handleSelectAll);
+    }
+    
+    // Bulk action buttons
+    if (bulkCompleteBtn) {
+        bulkCompleteBtn.addEventListener('click', handleBulkComplete);
+    }
+    
+    if (bulkDeleteBtn) {
+        bulkDeleteBtn.addEventListener('click', handleBulkDelete);
+    }
+    
+    if (bulkPrioritySelect) {
+        bulkPrioritySelect.addEventListener('change', handleBulkPriorityChange);
+    }
+    
+    if (bulkCancelBtn) {
+        bulkCancelBtn.addEventListener('click', exitBulkMode);
+    }
+}
+
+/**
+ * Enter bulk selection mode
+ */
+function enterBulkMode() {
+    bulkMode = true;
+    selectedTasks.clear();
+    
+    // Add checkboxes to all tasks
+    const tasks = document.querySelectorAll('.task-item');
+    tasks.forEach(task => {
+        if (!task.querySelector('.task-checkbox')) {
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'task-checkbox';
+            checkbox.addEventListener('change', handleTaskSelection);
+            task.insertBefore(checkbox, task.firstChild);
+        }
+    });
+    
+    // Add bulk-mode class to container
+    const todoApp = document.getElementById('todo-app');
+    if (todoApp) {
+        todoApp.classList.add('bulk-mode');
+    }
+    
+    // Show bulk toolbar
+    const toolbar = document.getElementById('bulk-actions-toolbar');
+    if (toolbar) {
+        toolbar.style.display = 'flex';
+    }
+    
+    updateBulkUI();
+}
+
+/**
+ * Exit bulk selection mode
+ */
+function exitBulkMode() {
+    bulkMode = false;
+    selectedTasks.clear();
+    
+    // Remove checkboxes
+    const checkboxes = document.querySelectorAll('.task-checkbox');
+    checkboxes.forEach(checkbox => checkbox.remove());
+    
+    // Remove bulk-mode class
+    const todoApp = document.getElementById('todo-app');
+    if (todoApp) {
+        todoApp.classList.remove('bulk-mode');
+    }
+    
+    // Hide bulk toolbar
+    const toolbar = document.getElementById('bulk-actions-toolbar');
+    if (toolbar) {
+        toolbar.style.display = 'none';
+    }
+    
+    // Remove selected styling
+    const tasks = document.querySelectorAll('.task-item');
+    tasks.forEach(task => task.classList.remove('selected'));
+}
+
+/**
+ * Handle individual task selection
+ */
+function handleTaskSelection(e) {
+    const taskItem = e.target.closest('.task-item');
+    const taskId = taskItem.dataset.id;
+    
+    if (e.target.checked) {
+        selectedTasks.add(taskId);
+        taskItem.classList.add('selected');
+    } else {
+        selectedTasks.delete(taskId);
+        taskItem.classList.remove('selected');
+    }
+    
+    updateBulkUI();
+}
+
+/**
+ * Handle select all checkbox
+ */
+function handleSelectAll(e) {
+    const checkboxes = document.querySelectorAll('.task-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = e.target.checked;
+        const taskItem = checkbox.closest('.task-item');
+        const taskId = taskItem.dataset.id;
+        
+        if (e.target.checked) {
+            selectedTasks.add(taskId);
+            taskItem.classList.add('selected');
+        } else {
+            selectedTasks.delete(taskId);
+            taskItem.classList.remove('selected');
+        }
+    });
+    
+    updateBulkUI();
+}
+
+/**
+ * Update bulk actions UI
+ */
+function updateBulkUI() {
+    const selectedCount = document.getElementById('selected-count');
+    const selectAllCheckbox = document.getElementById('select-all-tasks');
+    const taskCheckboxes = document.querySelectorAll('.task-checkbox');
+    
+    // Update selected count
+    if (selectedCount) {
+        selectedCount.textContent = `${selectedTasks.size} selected`;
+    }
+    
+    // Update select all checkbox state
+    if (selectAllCheckbox && taskCheckboxes.length > 0) {
+        const checkedCount = Array.from(taskCheckboxes).filter(cb => cb.checked).length;
+        selectAllCheckbox.checked = checkedCount === taskCheckboxes.length;
+        selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < taskCheckboxes.length;
+    }
+}
+
+/**
+ * Handle bulk complete
+ */
+function handleBulkComplete() {
+    if (selectedTasks.size === 0) {
+        showNotification('No tasks selected!', 'error');
+        return;
+    }
+    
+    if (confirm(`Complete ${selectedTasks.size} selected tasks?`)) {
+        selectedTasks.forEach(taskId => {
+            const taskItem = document.querySelector(`[data-id="${taskId}"]`);
+            if (taskItem) {
+                // Mark as completed
+                taskItem.classList.add('completed');
+                taskItem.dataset.status = 'completed';
+                
+                // Update checkbox in task (not bulk checkbox)
+                const taskStatusCheckbox = taskItem.querySelector('input[type="checkbox"]:not(.task-checkbox)');
+                if (taskStatusCheckbox) {
+                    taskStatusCheckbox.checked = true;
+                }
+            }
+        });
+        
+        showNotification(`${selectedTasks.size} tasks completed!`, 'success');
+        exitBulkMode();
+        updateStats();
+    }
+}
+
+/**
+ * Handle bulk delete
+ */
+function handleBulkDelete() {
+    if (selectedTasks.size === 0) {
+        showNotification('No tasks selected!', 'error');
+        return;
+    }
+    
+    if (confirm(`Delete ${selectedTasks.size} selected tasks? This cannot be undone.`)) {
+        selectedTasks.forEach(taskId => {
+            const taskItem = document.querySelector(`[data-id="${taskId}"]`);
+            if (taskItem) {
+                taskItem.remove();
+            }
+        });
+        
+        showNotification(`${selectedTasks.size} tasks deleted!`, 'success');
+        exitBulkMode();
+        updateStats();
+    }
+}
+
+/**
+ * Handle bulk priority change
+ */
+function handleBulkPriorityChange(e) {
+    const newPriority = e.target.value;
+    if (!newPriority || selectedTasks.size === 0) return;
+    
+    selectedTasks.forEach(taskId => {
+        const taskItem = document.querySelector(`[data-id="${taskId}"]`);
+        if (taskItem) {
+            // Update priority
+            taskItem.dataset.priority = newPriority;
+            
+            // Update priority badge
+            const priorityBadge = taskItem.querySelector('.priority-badge');
+            if (priorityBadge) {
+                priorityBadge.className = `priority-badge priority-${newPriority}`;
+                priorityBadge.textContent = newPriority.charAt(0).toUpperCase() + newPriority.slice(1);
+            }
+        }
+    });
+    
+    showNotification(`Priority updated for ${selectedTasks.size} tasks!`, 'success');
+    e.target.value = ''; // Reset select
+}
+
+/**
+ * ===== TASK TEMPLATES SYSTEM =====
+ */
+function setupTaskTemplates() {
+    const templateButtons = document.querySelectorAll('.template-btn');
+    
+    templateButtons.forEach(btn => {
+        btn.addEventListener('click', handleTemplateClick);
+    });
+}
+
+/**
+ * Handle template button click
+ */
+function handleTemplateClick(e) {
+    const templateData = JSON.parse(e.target.dataset.template);
+    
+    // Fill form with template data
+    const titleInput = document.getElementById('task-title');
+    const categorySelect = document.getElementById('task-category');
+    const prioritySelect = document.getElementById('task-priority');
+    
+    if (titleInput) titleInput.value = templateData.title;
+    if (categorySelect) categorySelect.value = templateData.category;
+    if (prioritySelect) prioritySelect.value = templateData.priority;
+    
+    // Focus on title input for editing
+    if (titleInput) {
+        titleInput.focus();
+        titleInput.select();
+    }
+    
+    showNotification('Template loaded! Edit if needed and press Enter to add.', 'info');
+}
+
+/**
+ * ===== KEYBOARD SHORTCUTS SYSTEM =====
+ */
+function setupKeyboardShortcuts() {
+    document.addEventListener('keydown', handleKeyboardShortcuts);
+    
+    // Show shortcuts helper on first visit
+    if (!localStorage.getItem('shortcuts_shown')) {
+        showKeyboardShortcuts();
+        localStorage.setItem('shortcuts_shown', 'true');
+    }
+}
+
+/**
+ * Handle keyboard shortcuts
+ */
+function handleKeyboardShortcuts(e) {
+    // Don't trigger shortcuts when typing in inputs
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+        // Exception: Enter key in task title input
+        if (e.key === 'Enter' && e.target.id === 'task-title') {
+            e.preventDefault();
+            const form = document.getElementById('add-task-form');
+            if (form) {
+                form.dispatchEvent(new Event('submit'));
+            }
+        }
+        return;
+    }
+    
+    // Global shortcuts
+    switch(e.key) {
+        case 'Escape':
+            // Exit bulk mode or close modals
+            if (bulkMode) {
+                exitBulkMode();
+            } else {
+                closeCategoryModal();
+            }
+            break;
+            
+        case 'a':
+        case 'A':
+            if (e.ctrlKey) {
+                e.preventDefault();
+                if (!bulkMode) {
+                    enterBulkMode();
+                }
+                // Select all tasks
+                const selectAllCheckbox = document.getElementById('select-all-tasks');
+                if (selectAllCheckbox) {
+                    selectAllCheckbox.checked = true;
+                    selectAllCheckbox.dispatchEvent(new Event('change'));
+                }
+            }
+            break;
+            
+        case 'n':
+        case 'N':
+            if (e.ctrlKey) {
+                e.preventDefault();
+                const titleInput = document.getElementById('task-title');
+                if (titleInput) {
+                    titleInput.focus();
+                }
+            }
+            break;
+            
+        case 'f':
+        case 'F':
+            if (e.ctrlKey) {
+                e.preventDefault();
+                const searchInput = document.getElementById('search-tasks');
+                if (searchInput) {
+                    searchInput.focus();
+                }
+            }
+            break;
+            
+        case '?':
+            e.preventDefault();
+            showKeyboardShortcuts();
+            break;
+    }
+}
+
+/**
+ * Show keyboard shortcuts helper
+ */
+function showKeyboardShortcuts() {
+    // Remove existing helper
+    const existingHelper = document.querySelector('.keyboard-shortcuts');
+    if (existingHelper) {
+        existingHelper.remove();
+        return;
+    }
+    
+    const helper = document.createElement('div');
+    helper.className = 'keyboard-shortcuts';
+    helper.innerHTML = `
+        <h5>⌨️ Keyboard Shortcuts</h5>
+        <div class="shortcut-item">
+            <span>Add new task</span>
+            <span class="shortcut-key">Ctrl + N</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Search tasks</span>
+            <span class="shortcut-key">Ctrl + F</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Select all tasks</span>
+            <span class="shortcut-key">Ctrl + A</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Cancel/Exit</span>
+            <span class="shortcut-key">ESC</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Show shortcuts</span>
+            <span class="shortcut-key">?</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Quick add (in input)</span>
+            <span class="shortcut-key">Enter</span>
+        </div>
+    `;
+    
+    document.body.appendChild(helper);
+    
+    // Show with animation
+    setTimeout(() => {
+        helper.classList.add('show');
+    }, 100);
+    
+    // Auto-hide after 5 seconds
+    setTimeout(() => {
+        helper.classList.remove('show');
+        setTimeout(() => {
+            if (helper.parentElement) {
+                helper.remove();
+            }
+        }, 300);
     }, 5000);
 }
