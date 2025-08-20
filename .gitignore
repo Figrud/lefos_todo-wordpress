@@ -1,0 +1,31 @@
+# WordPress core files
+/wp-admin/
+/wp-includes/
+/wp-content/uploads/
+/wp-content/cache/
+/wp-content/upgrade/
+
+# Configuration files
+wp-config.php
+.htaccess
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+error_log
+debug.log
+
+# Backup files
+*.sql
+*.tar.gz
+*.zip
+
+# Node modules (if we use any)
+node_modules/
+
+# IDE files
+.vscode/
+.idea/
